@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班級隨機抽籤輪盤</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 40px;
+            justify-content: center;
+            align-items: flex-start;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        /* 左側控制區 */
+        .controls {
+            flex: 1;
+            min-width: 300px;
+            max-width: 400px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            resize: vertical;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            font-weight: bold;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        #spinBtn {
+            background-color: #ff6b6b;
+            color: white;
+            font-size: 1.2em;
+            box-shadow: 0 4px 0 #d45050;
+        }
+        
+        #spinBtn:active {
+            box-shadow: 0 2px 0 #d45050;
+            transform: translateY(2px);
+        }
+
+        #spinBtn:disabled {
+            background-color: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        #resetBtn {
+            background-color: #4ecdc4;
+            color: white;
+        }
+
+        #restoreBtn {
+            background-color: #95a5a6;
+            color: white;
+        }
+
+        .winner-display {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border: 2px solid #a5d6a7;
+            border-radius: 8px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .winner-display.show {
+            opacity: 1;
+        }
+
+        .winner-display h2 {
+            margin: 0;
+            color: #2e7d32;
+            font-size: 2.5em;
+            word-break: break-word;
+        }
+
+        /* 右側輪盤區 */
+        .wheel-wrapper {
+            position: relative;
+            width: 500px;
+            height: 500px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.2));
+            transition: transform 0.1s;
+        }
+
+        /* 指針 */
+        .arrow {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 25px solid transparent;
+            border-right: 25px solid transparent;
+            border-top: 50px solid #e74c3c;
+            z-index: 10;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .instructions {
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #7f8c8d;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .wheel-wrapper {
+                width: 320px;
+                height: 320px;
+            }
+            .container {
+                flex-direction: column-reverse;
+                align-items: center;
+            }
+            .winner-display h2 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎓 班級幸運抽籤輪盤</h1>
+
+    <div class="container">
+        <!-- 左側控制面板 -->
+        <div class="controls">
+            <label for="inputNames">📋 名單設定 (一行一個名字或號碼)</label>
+            <textarea id="inputNames" placeholder="輸入名字或號碼，用換行隔開">1號 小明
+2號 小華
+3號 小美
+4號 大壯
+5號 阿强
+6號 婷婷
+7號 志豪
+8號 雅君</textarea>
+            
+            <div class="btn-group">
+                <button id="resetBtn" onclick="updateWheelFromInput()">🔄 更新輪盤</button>
+                <button id="restoreBtn" onclick="restoreAll()">↩️ 全部重置</button>
+            </div>
+            <div class="btn-group">
+                <button id="spinBtn" onclick="spin()">🎲 開始抽籤！</button>
+            </div>
+
+            <div class="winner-display" id="winnerDisplay">
+                <p>🎉 恭喜中獎 🎉</p>
+                <h2 id="winnerText">---</h2>
+                <p style="font-size: 0.9em; color: #d35400; margin-top:10px; font-weight:bold;">
+                    ⚠️ 已從名單中暫時移除
+                </p>
+            </div>
+
+            <div class="instructions">
+                <p>💡 <strong>說明：</strong></p>
+                <ul style="padding-left: 20px; margin: 5px 0;">
+                    <li>點擊「更新輪盤」來儲存輸入的名單。</li>
+                    <li>抽中的人會自動刪除，避免重複抽到。</li>
+                    <li>若要重新開始，請點擊「全部重置」或手動貼上名單。</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 右側輪盤 -->
+        <div class="wheel-wrapper">
+            <div class="arrow"></div>
+            <canvas id="wheelCanvas" width="800" height="800"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // 顏色庫 (鮮豔的顏色適合教學，避免過暗)
+        const colors = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', 
+            '#F7DC6F', '#BB8FCE', '#F1948A', '#82E0AA', '#85C1E9',
+            '#F1C40F', '#E67E22', '#9B59B6', '#3498DB', '#2ECC71'
+        ];
+
+        // 狀態變數
+        let names = [];
+        let originalNames = []; // 備份用
+        let startAngle = 0;
+        let arc = 0;
+        let spinTimeout = null;
+        
+        let spinArcStart = 10;
+        let spinTime = 0;
+        let spinTimeTotal = 0;
+        
+        let ctx;
+        
+        // 初始化
+        window.onload = function() {
+            // 備份初始名單
+            const textArea = document.getElementById('inputNames');
+            originalNames = textArea.value.split('\n').filter(n => n.trim() !== '');
+            updateWheelFromInput();
+        };
+
+        // 從 TextArea 更新輪盤
+        function updateWheelFromInput() {
+            const text = document.getElementById('inputNames').value;
+            // 過濾掉空行
+            names = text.split('\n').filter(n => n.trim() !== '');
+            
+            if (names.length === 0) {
+                alert("請至少輸入一個名字！");
+                return;
+            }
+
+            startAngle = 0; // 重置角度
+            arc = Math.PI * 2 / names.length;
+            
+            // 隱藏中獎訊息
+            document.getElementById('winnerDisplay').classList.remove('show');
+            document.getElementById('spinBtn').disabled = false;
+
+            drawRouletteWheel();
+        }
+
+        // 恢復原始名單
+        function restoreAll() {
+            if(confirm("確定要重置並恢復原始名單嗎？")) {
+                document.getElementById('inputNames').value = originalNames.join('\n');
+                updateWheelFromInput();
+            }
+        }
+
+        // 繪製輪盤
+        function drawRouletteWheel() {
+            const canvas = document.getElementById("wheelCanvas");
+            if (canvas.getContext) {
+                const outsideRadius = 380;
+                const textRadius = 300;
+                const insideRadius = 50;
+
+                ctx = canvas.getContext("2d");
+                ctx.clearRect(0, 0, 800, 800);
+
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 5;
+                
+                ctx.font = 'bold 36px Helvetica, Arial';
+
+                for(let i = 0; i < names.length; i++) {
+                    const angle = startAngle + i * arc;
+                    
+                    // 畫扇形
+                    ctx.fillStyle = colors[i % colors.length];
+                    ctx.beginPath();
+                    // 逆時針畫，配合 Canvas 座標系
+                    ctx.arc(400, 400, outsideRadius, angle, angle + arc, false);
+                    ctx.arc(400, 400, insideRadius, angle + arc, angle, true);
+                    ctx.stroke();
+                    ctx.fill();
+
+                    // 畫文字
+                    ctx.save();
+                    ctx.shadowColor = "rgba(0,0,0,0.2)";
+                    ctx.shadowBlur = 5;
+                    ctx.fillStyle = "white";
+                    
+                    // 計算文字位置
+                    ctx.translate(400 + Math.cos(angle + arc / 2) * textRadius, 
+                                  400 + Math.sin(angle + arc / 2) * textRadius);
+                    ctx.rotate(angle + arc / 2 + Math.PI / 2);
+                    
+                    const text = names[i];
+                    // 如果名字太長，截斷顯示
+                    const displayText = text.length > 8 ? text.substring(0, 8) + '..' : text;
+                    ctx.fillText(displayText, -ctx.measureText(displayText).width / 2, 0);
+                    ctx.restore();
+                } 
+                
+                // 畫中心裝飾圓
+                ctx.fillStyle = "#333";
+                ctx.beginPath();
+                ctx.arc(400, 400, insideRadius, 0, Math.PI * 2, true);
+                ctx.fill();
+                
+                ctx.fillStyle = "#fff";
+                ctx.beginPath();
+                ctx.arc(400, 400, insideRadius - 10, 0, Math.PI * 2, true);
+                ctx.fill();
+            }
+        }
+
+        // 開始旋轉
+        function spin() {
+            if (names.length === 0) {
+                alert("名單已空！請重新輸入或按下全部重置。");
+                return;
+            }
+            if (names.length === 1) {
+                // 只剩一人直接中獎
+                stopRotateWheel(true); 
+                return;
+            }
+
+            // 初始化 Audio Context (必須在使用者互動後觸發)
+            initAudio();
+
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('winnerDisplay').classList.remove('show');
+
+            // 隨機旋轉參數
+            spinAngleStart = Math.random() * 10 + 10; // 初始速度
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 3000 + 4000; // 旋轉時間 4~7秒
+            
+            rotateWheel();
+        }
+
+        function rotateWheel() {
+            spinTime += 30;
+            
+            // 緩動函數 (Ease out Quart) - 讓輪盤慢慢停下來
+            if(spinTime >= spinTimeTotal) {
+                stopRotateWheel();
+                return;
+            }
+            
+            // 計算當前速度
+            const spinAngle = spinAngleStart - (spinAngleStart * (spinTime / spinTimeTotal)); 
+            startAngle += (spinAngle * Math.PI / 180);
+            drawRouletteWheel();
+
+            // 音效邏輯：根據速度播放 "答答" 聲
+            // 速度越快，觸發機率越高
+            if (spinAngle > 0.3 && Math.random() < (spinAngle / 20)) { 
+                playSound('tick'); 
+            }
+
+            spinTimeout = requestAnimationFrame(rotateWheel);
+        }
+
+        function stopRotateWheel(instant = false) {
+            cancelAnimationFrame(spinTimeout);
+            
+            // 計算中獎者
+            // 角度修正：Canvas 0度在右邊(3點鐘)，指針在上方(12點鐘/270度)
+            const degrees = startAngle * 180 / Math.PI + 90; 
+            const arcd = arc * 180 / Math.PI;
+            const index = Math.floor((360 - (degrees % 360)) % 360 / arcd);
+            
+            // 繪製最終靜止狀態
+            drawRouletteWheel();
+
+            // 播放中獎音效
+            playSound('win');
+            
+            // 顯示中獎者
+            const winnerText = document.getElementById('winnerText');
+            const winnerName = names[index];
+            
+            winnerText.innerText = winnerName;
+            document.getElementById('winnerDisplay').classList.add('show');
+            
+            // 2秒後從名單中移除
+            setTimeout(() => {
+                if (instant && names.length === 1) {
+                    // 特例：只剩一人時不延遲太久
+                }
+                removeWinner(index);
+            }, 2000); 
+        }
+
+        function removeWinner(index) {
+            // 從陣列移除
+            names.splice(index, 1);
+            
+            // 更新輸入框 (讓老師知道誰已經被移除了)
+            document.getElementById('inputNames').value = names.join('\n');
+            
+            // 重繪輪盤
+            // 注意：這裡不重置 startAngle，讓輪盤維持在當前視覺位置，但重新切分
+            if (names.length > 0) {
+                arc = Math.PI * 2 / names.length;
+                drawRouletteWheel();
+                document.getElementById('spinBtn').disabled = false;
+            } else {
+                // 全部抽完
+                const canvas = document.getElementById("wheelCanvas");
+                const ctx = canvas.getContext("2d");
+                ctx.clearRect(0,0,800,800);
+                ctx.font = "bold 60px Arial";
+                ctx.fillStyle = "#333";
+                ctx.fillText("抽籤結束!", 260, 400);
+                document.getElementById('spinBtn').disabled = true;
+            }
+        }
+
+        // --- Web Audio API 音效系統 ---
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'tick') {
+                // 短促的機械聲 (方波)
+                osc.type = 'square';
+                // 頻率隨機一點點，聽起來比較自然
+                osc.frequency.setValueAtTime(150 + Math.random()*50, audioCtx.currentTime);
+                
+                // 音量包絡線
+                gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.05);
+
+            } else if (type === 'win') {
+                // 叮咚聲 (正弦波，三和弦)
+                playTone(523.25, 0, 0.6); // Do (C5)
+                setTimeout(() => playTone(659.25, 0, 0.6), 100); // Mi (E5)
+                setTimeout(() => playTone(783.99, 0, 0.8), 200); // Sol (G5)
+            }
+        }
+
+        function playTone(freq, delay, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+            
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+            
+            osc.start(audioCtx.currentTime + delay);
+            osc.stop(audioCtx.currentTime + delay + duration);
+        }
+
+    </script>
+</body>
+</html>
